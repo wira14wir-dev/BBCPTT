@@ -11,8 +11,8 @@ import java.util.*
 class Bbcts3ViewModel : ViewModel() {
 
     // Navigasi Utama
-    var currentMainTab by mutableStateOf(0) // 0=Beranda, 1=Channel, 2=Pengguna, 3=Pesan, 4=Pengaturan
-    var settingsSubPage by mutableStateOf<String?>(null) // null, "bicara", "suara", "tampilan", "koneksi", "tentang", "servers", "logs"
+    var currentMainTab by mutableStateOf(0)
+    var settingsSubPage by mutableStateOf<String?>(null)
 
     // Status Koneksi & Server
     var isConnected by mutableStateOf(false)
@@ -20,32 +20,24 @@ class Bbcts3ViewModel : ViewModel() {
     var isTalking by mutableStateOf(false)
 
     val savedServers = mutableStateListOf(
-        Ts3ServerConfig("1", "Desa Adat", "103.150.10.22", 9987, "Bli_Made", "Balai Banjar Utama"),
-        Ts3ServerConfig("2", "Komunitas HT Bali", "ts3.baliradio.id", 9987, "BBCTS3_01", "Frekuensi 142.50 MHz"),
+        Ts3ServerConfig("1", "TeamSpeak Public", "voice.teamspeak.com", 9987, "BBCTS3_User", ""),
+        Ts3ServerConfig("2", "Desa Adat", "103.150.10.22", 9987, "Bli_Made", "Balai Banjar Utama"),
         Ts3ServerConfig("3", "Server Lokal LAN", "192.168.1.100", 9987, "Admin_Posko", "Posko Induk")
     )
     var selectedServer by mutableStateOf<Ts3ServerConfig?>(savedServers.first())
     var defaultServerId by mutableStateOf<String?>(null)
 
-    // Daftar Channel & Pengguna
+    // Daftar Channel & Pengguna (diperbarui otomatis saat terhubung ke server TS3)
     val channels = mutableStateListOf(
-        Ts3Channel(1, "Balai Banjar Utama", 4, "Opus 64 kbps"),
-        Ts3Channel(2, "Pecalang & Keamanan", 2, "Opus 40 kbps"),
-        Ts3Channel(3, "Koordinasi Lapangan", 1, "Opus 64 kbps"),
-        Ts3Channel(4, "Ruang Santai / AFK", 0, "Opus 16 kbps")
+        Ts3Channel(1, "Channel Utama", 0, "Opus Voice")
     )
     var activeChannelId by mutableStateOf(1)
 
-    val onlineUsers = mutableStateListOf(
-        Ts3User(1, "Bli_Made (Anda)", 1, false, true),
-        Ts3User(2, "Komang_Posko", 1, false, false),
-        Ts3User(3, "Wayan_Patroli", 1, false, false),
-        Ts3User(4, "Ketut_Admin", 2, false, true)
-    )
+    val onlineUsers = mutableStateListOf<Ts3User>()
 
     val messages = mutableStateListOf(
         ActivityLog("13:30", "Selamat datang di jaringan radio digital BBCTS3."),
-        ActivityLog("13:32", "Gunakan tombol PTT di kanan bawah untuk berbicara.")
+        ActivityLog("13:32", "Tambahkan server TS3 lalu tekan tombol Power untuk terhubung.")
     )
     val connectionLogs = mutableStateListOf<String>()
 
@@ -96,6 +88,17 @@ class Bbcts3ViewModel : ViewModel() {
         onConnectionStateChanged = { connected, status ->
             isConnected = connected
             connectionStatusText = status
+        },
+        onServerDataSynced = { serverChannels, serverUsers ->
+            if (serverChannels.isNotEmpty()) {
+                channels.clear()
+                channels.addAll(serverChannels)
+                if (channels.none { it.id == activeChannelId }) {
+                    activeChannelId = channels.first().id
+                }
+            }
+            onlineUsers.clear()
+            onlineUsers.addAll(serverUsers)
         }
     )
 
@@ -137,7 +140,7 @@ class Bbcts3ViewModel : ViewModel() {
             host = host,
             port = port,
             nickname = nick.ifBlank { "BBCTS3_User" },
-            channelName = channel.ifBlank { "Channel Utama" }
+            channelName = channel
         )
         savedServers.add(newSrv)
         selectedServer = newSrv
