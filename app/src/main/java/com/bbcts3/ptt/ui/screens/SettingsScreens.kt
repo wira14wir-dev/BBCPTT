@@ -142,8 +142,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
                             val defName = vm.savedServers.find { it.id == vm.defaultServerId }?.name
                                 ?: "Belum dipilih (memakai server terakhir)."
                             Text(
-                                text = "$defName
-Pilih lewat ikon pin di Daftar server",
+                                text = defName + "\n" + "Pilih lewat ikon pin di Daftar server",
                                 color = TextSecondary,
                                 fontSize = 13.sp
                             )
@@ -432,7 +431,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PttTriggerMode.entries.forEach { mode ->
+                        PttTriggerMode.values().forEach { mode ->
                             NavySelectableChip(
                                 text = mode.label,
                                 selected = vm.screenTalkMode == mode,
@@ -460,7 +459,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PttButtonStyle.entries.forEach { style ->
+                        PttButtonStyle.values().forEach { style ->
                             NavySelectableChip(
                                 text = style.label,
                                 selected = vm.pttButtonStyle == style,
@@ -495,7 +494,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     Text("Berlaku untuk tombol fisik yang terpasang", color = TextSecondary, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PttTriggerMode.entries.forEach { mode ->
+                        PttTriggerMode.values().forEach { mode ->
                             NavySelectableChip(
                                 text = mode.label,
                                 selected = vm.hardwareTalkMode == mode,
@@ -527,7 +526,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     Text("Jenis bunyi", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ToneType.entries.forEach { tone ->
+                        ToneType.values().forEach { tone ->
                             NavySelectableChip(
                                 text = tone.label,
                                 selected = vm.toneType == tone,
@@ -623,7 +622,7 @@ fun DisplaySettingsScreen(vm: Bbcts3ViewModel) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DisplayMode.entries.forEach { m ->
+                        DisplayMode.values().forEach { m ->
                             NavySelectableChip(
                                 text = m.label,
                                 selected = vm.displayMode == m,
