@@ -1,12 +1,12 @@
-use jni::objects::{GlobalRef, JClass, JString, JValue};
-use jni::sys::{jboolean, jint, JNI_TRUE};
+use futures::StreamExt;
+use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
+use jni::sys::jint;
 use jni::{JNIEnv, JavaVM};
-use std::sync::{Arc, Mutex, OnceLock};
-use tokio::runtime::Runtime;
+use std::sync::{Mutex, OnceLock};
+use tokio::runtime::{Builder, Runtime};
 use tokio::sync::mpsc;
-use tsclientlib::data::ClientId;
 use tsclientlib::events::Event;
-use tsclientlib::{Client, Connection, DisconnectOptions, Identity, OutPacket, StreamItem};
+use tsclientlib::{Connection, DisconnectOptions, Identity, StreamItem};
 use tsproto_packets::packets::{AudioData, CodecType, OutAudio};
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -20,7 +20,7 @@ enum EngineCmd {
 
 fn get_runtime() -> &'static Runtime {
     RUNTIME.get_or_init(|| {
-        tokio::Builder::new_multi_thread()
+        Builder::new_multi_thread()
             .enable_all()
             .build()
             .expect("Gagal membuat Tokio runtime")
@@ -78,10 +78,13 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
     nickname: JString,
     channel: JString,
     password: JString,
-    callback_obj: jni::objects::JObject,
+    callback_obj: JObject,
 ) {
     let host_str: String = env.get_string(&host).map(|s| s.into()).unwrap_or_default();
-    let nick_str: String = env.get_string(&nickname).map(|s| s.into()).unwrap_or_else(|_| "BBCTS3_User".into());
+    let nick_str: String = env
+        .get_string(&nickname)
+        .map(|s| s.into())
+        .unwrap_or_else(|_| "BBCTS3_User".into());
     let chan_str: String = env.get_string(&channel).map(|s| s.into()).unwrap_or_default();
     let pass_str: String = env.get_string(&password).map(|s| s.into()).unwrap_or_default();
 
@@ -94,7 +97,6 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
         Err(_) => return,
     };
 
-    // Putuskan sesi lama jika masih berjalan
     if let Some(lock) = TX_CMD.get() {
         if let Ok(mut guard) = lock.lock() {
             if let Some(tx) = guard.take() {
@@ -110,8 +112,13 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
     }
 
     get_runtime().spawn(async move {
-        send_callback_log(&vm, &global_cb, &format!("Membuat identitas kriptografi TS3 untuk {}...", nick_str));
-        let identity = match Identity::new() {
+        send_callback_log(
+            &vm,
+            &global_cb,
+            &format!("Membuat identitas kriptografi TS3 untuk {}...", nick_str),
+        );
+
+        let identity = match Identity::create() {
             Ok(id) => id,
             Err(e) => {
                 send_callback_log(&vm, &global_cb, &format!("Gagal membuat identitas TS3: {:?}", e));
@@ -144,13 +151,14 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
             }
         };
 
-        use futures::StreamExt;
         let mut connected_notified = false;
         let mut packet_id: u16 = 0;
 
         loop {
+            let mut events = con.events();
             tokio::select! {
                 Some(cmd) = cmd_rx.recv() => {
+                    drop(events);
                     match cmd {
                         EngineCmd::Disconnect => {
                             let _ = con.disconnect(DisconnectOptions::default());
@@ -172,9 +180,10 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
                         }
                     }
                 }
-                item = con.next() => {
+                item = events.next() => {
+                    drop(events);
                     match item {
-                        Some(Ok(StreamItem::BookEvents(events))) => {
+                        Some(Ok(StreamItem::BookEvents(book_events))) => {
                             if !connected_notified {
                                 connected_notified = true;
                                 send_callback_log(&vm, &global_cb, &format!("Handshake TS3 SUKSES! Terhubung ke {}", addr));
@@ -192,7 +201,7 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
                                 }
                                 send_callback_sync(&vm, &global_cb, &ch_list.join("|"), &usr_list.join("|"));
                             }
-                            for ev in events {
+                            for ev in book_events {
                                 if let Event::Message { message, .. } = ev {
                                     send_callback_log(&vm, &global_cb, &format!("Pesan Server: {}", message));
                                 }
@@ -237,7 +246,7 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeDisconn
 pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeSendAudio(
     env: JNIEnv,
     _class: JClass,
-    data: jni::objects::JByteArray,
+    data: JByteArray,
 ) {
     if let Ok(bytes) = env.convert_byte_array(data) {
         if let Some(lock) = TX_CMD.get() {
