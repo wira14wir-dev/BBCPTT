@@ -1,14 +1,20 @@
 package com.bbcts3.ptt.viewmodel
 
+import android.app.Application
+import android.content.Context
 import androidx.compose.runtime.*
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bbcts3.ptt.model.*
 import com.bbcts3.ptt.network.Ts3ClientEngine
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 
-class Bbcts3ViewModel : ViewModel() {
+class Bbcts3ViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val prefs = application.getSharedPreferences("bbcts3_prefs", Context.MODE_PRIVATE)
 
     // Navigasi Utama
     var currentMainTab by mutableStateOf(0)
@@ -19,25 +25,20 @@ class Bbcts3ViewModel : ViewModel() {
     var connectionStatusText by mutableStateOf("Offline")
     var isTalking by mutableStateOf(false)
 
-    val savedServers = mutableStateListOf(
-        Ts3ServerConfig("1", "TeamSpeak Public", "voice.teamspeak.com", 9987, "BBCTS3_User", ""),
-        Ts3ServerConfig("2", "Desa Adat", "103.150.10.22", 9987, "Bli_Made", "Balai Banjar Utama"),
-        Ts3ServerConfig("3", "Server Lokal LAN", "192.168.1.100", 9987, "Admin_Posko", "Posko Induk")
-    )
-    var selectedServer by mutableStateOf<Ts3ServerConfig?>(savedServers.first())
+    val savedServers = mutableStateListOf<Ts3ServerConfig>()
+    var selectedServer by mutableStateOf<Ts3ServerConfig?>(null)
     var defaultServerId by mutableStateOf<String?>(null)
 
-    // Daftar Channel & Pengguna (diperbarui otomatis saat terhubung ke server TS3)
+    // Daftar Channel & Pengguna
     val channels = mutableStateListOf(
         Ts3Channel(1, "Channel Utama", 0, "Opus Voice")
     )
     var activeChannelId by mutableStateOf(1)
-
     val onlineUsers = mutableStateListOf<Ts3User>()
 
     val messages = mutableStateListOf(
-        ActivityLog("13:30", "Selamat datang di jaringan radio digital BBCTS3."),
-        ActivityLog("13:32", "Tambahkan server TS3 lalu tekan tombol Power untuk terhubung.")
+        ActivityLog("Siap", "Selamat datang di jaringan radio digital BBCTS3."),
+        ActivityLog("Info", "Tambahkan server TS3 lalu tekan tombol Power untuk terhubung.")
     )
     val connectionLogs = mutableStateListOf<String>()
 
@@ -79,6 +80,123 @@ class Bbcts3ViewModel : ViewModel() {
     var displayMode by mutableStateOf(DisplayMode.AUTO)
     var htFontSize by mutableStateOf(HtFontSize.LARGE)
 
+    init {
+        loadServersFromStorage()
+    }
+
+    private fun loadServersFromStorage() {
+        val raw = prefs.getString("saved_servers_json", null)
+        defaultServerId = prefs.getString("default_server_id", null)
+        val lastSelectedId = prefs.getString("selected_server_id", null)
+
+        savedServers.clear()
+        if (raw != null) {
+            try {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    savedServers.add(
+                        Ts3ServerConfig(
+                            id = obj.getString("id"),
+                            name = obj.getString("name"),
+                            host = obj.getString("host"),
+                            port = obj.optInt("port", 9987),
+                            nickname = obj.optString("nickname", "BBCTS3_User"),
+                            channelName = obj.optString("channelName", ""),
+                            password = obj.optString("password", "")
+                        )
+                    )
+                }
+            } catch (_: Exception) {}
+        }
+
+        if (savedServers.isEmpty()) {
+            savedServers.add(
+                Ts3ServerConfig("1", "TeamSpeak Public", "voice.teamspeak.com", 9987, "BBCTS3_User", "")
+            )
+            persistServers()
+        }
+
+        selectedServer = savedServers.find { it.id == lastSelectedId }
+            ?: savedServers.find { it.id == defaultServerId }
+            ?: savedServers.firstOrNull()
+    }
+
+    fun persistServers() {
+        val arr = JSONArray()
+        savedServers.forEach { srv ->
+            val obj = JSONObject().apply {
+                put("id", srv.id)
+                put("name", srv.name)
+                put("host", srv.host)
+                put("port", srv.port)
+                put("nickname", srv.nickname)
+                put("channelName", srv.channelName)
+                put("password", srv.password)
+            }
+            arr.put(obj)
+        }
+        prefs.edit()
+            .putString("saved_servers_json", arr.toString())
+            .putString("default_server_id", defaultServerId)
+            .putString("selected_server_id", selectedServer?.id)
+            .apply()
+    }
+
+    fun selectServer(srv: Ts3ServerConfig) {
+        selectedServer = srv
+        persistServers()
+    }
+
+    fun toggleDefaultServer(srvId: String) {
+        defaultServerId = if (defaultServerId == srvId) null else srvId
+        persistServers()
+    }
+
+    fun addServer(name: String, host: String, port: Int, nick: String, channel: String, password: String = "") {
+        val newSrv = Ts3ServerConfig(
+            id = UUID.randomUUID().toString(),
+            name = name.trim().ifBlank { host.trim() },
+            host = host.trim(),
+            port = port,
+            nickname = nick.trim().ifBlank { "BBCTS3_User" },
+            channelName = channel.trim(),
+            password = password
+        )
+        savedServers.add(newSrv)
+        selectedServer = newSrv
+        persistServers()
+    }
+
+    fun updateServer(id: String, name: String, host: String, port: Int, nick: String, channel: String, password: String = "") {
+        val idx = savedServers.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            val updated = Ts3ServerConfig(
+                id = id,
+                name = name.trim().ifBlank { host.trim() },
+                host = host.trim(),
+                port = port,
+                nickname = nick.trim().ifBlank { "BBCTS3_User" },
+                channelName = channel.trim(),
+                password = password
+            )
+            savedServers[idx] = updated
+            if (selectedServer?.id == id) {
+                selectedServer = updated
+            }
+            persistServers()
+        }
+    }
+
+    fun deleteServer(id: String) {
+        savedServers.removeAll { it.id == id }
+        if (defaultServerId == id) defaultServerId = null
+        if (selectedServer?.id == id) {
+            selectedServer = savedServers.firstOrNull()
+        }
+        persistServers()
+    }
+
     private val engine = Ts3ClientEngine(
         onLog = { msg ->
             val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
@@ -107,8 +225,9 @@ class Bbcts3ViewModel : ViewModel() {
             engine.disconnect()
             isTalking = false
         } else {
-            val target = selectedServer ?: savedServers.first()
+            val target = selectedServer ?: savedServers.firstOrNull() ?: return
             selectedServer = target
+            persistServers()
             engine.connect(target, simulationMode, viewModelScope)
         }
     }
@@ -131,19 +250,6 @@ class Bbcts3ViewModel : ViewModel() {
             isTalking = false
             engine.stopPtt(rogerBeepEnabled)
         }
-    }
-
-    fun addServer(name: String, host: String, port: Int, nick: String, channel: String) {
-        val newSrv = Ts3ServerConfig(
-            id = UUID.randomUUID().toString(),
-            name = name.ifBlank { host },
-            host = host,
-            port = port,
-            nickname = nick.ifBlank { "BBCTS3_User" },
-            channelName = channel
-        )
-        savedServers.add(newSrv)
-        selectedServer = newSrv
     }
 
     fun regenerateIdentity() {
