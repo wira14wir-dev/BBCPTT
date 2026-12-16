@@ -431,7 +431,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PttTriggerMode.values().forEach { mode ->
+                        listOf(PttTriggerMode.HOLD, PttTriggerMode.TAP).forEach { mode ->
                             NavySelectableChip(
                                 text = mode.label,
                                 selected = vm.screenTalkMode == mode,
@@ -459,7 +459,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PttButtonStyle.values().forEach { style ->
+                        listOf(PttButtonStyle.CAPSULE, PttButtonStyle.BLOCK, PttButtonStyle.SLIM).forEach { style ->
                             NavySelectableChip(
                                 text = style.label,
                                 selected = vm.pttButtonStyle == style,
@@ -494,7 +494,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     Text("Berlaku untuk tombol fisik yang terpasang", color = TextSecondary, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PttTriggerMode.values().forEach { mode ->
+                        listOf(PttTriggerMode.HOLD, PttTriggerMode.TAP).forEach { mode ->
                             NavySelectableChip(
                                 text = mode.label,
                                 selected = vm.hardwareTalkMode == mode,
@@ -526,7 +526,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     Text("Jenis bunyi", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ToneType.values().forEach { tone ->
+                        listOf(ToneType.CLASSIC, ToneType.SOFT, ToneType.PIP).forEach { tone ->
                             NavySelectableChip(
                                 text = tone.label,
                                 selected = vm.toneType == tone,
@@ -622,7 +622,11 @@ fun DisplaySettingsScreen(vm: Bbcts3ViewModel) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DisplayMode.values().forEach { m ->
+                        listOf(
+                            com.bbcts3.ptt.model.DisplayMode.AUTO,
+                            com.bbcts3.ptt.model.DisplayMode.HT,
+                            com.bbcts3.ptt.model.DisplayMode.NORMAL
+                        ).forEach { m ->
                             NavySelectableChip(
                                 text = m.label,
                                 selected = vm.displayMode == m,
