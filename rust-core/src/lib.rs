@@ -1,0 +1,251 @@
+use jni::objects::{GlobalRef, JClass, JString, JValue};
+use jni::sys::{jboolean, jint, JNI_TRUE};
+use jni::{JNIEnv, JavaVM};
+use std::sync::{Arc, Mutex, OnceLock};
+use tokio::runtime::Runtime;
+use tokio::sync::mpsc;
+use tsclientlib::data::ClientId;
+use tsclientlib::events::Event;
+use tsclientlib::{Client, Connection, DisconnectOptions, Identity, OutPacket, StreamItem};
+use tsproto_packets::packets::{AudioData, CodecType, OutAudio};
+
+static RUNTIME: OnceLock<Runtime> = OnceLock::new();
+static TX_CMD: OnceLock<Mutex<Option<mpsc::UnboundedSender<EngineCmd>>>> = OnceLock::new();
+
+enum EngineCmd {
+    Disconnect,
+    SwitchChannel(u64),
+    SendAudio(Vec<u8>),
+}
+
+fn get_runtime() -> &'static Runtime {
+    RUNTIME.get_or_init(|| {
+        tokio::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("Gagal membuat Tokio runtime")
+    })
+}
+
+fn send_callback_log(vm: &JavaVM, callback: &GlobalRef, msg: &str) {
+    if let Ok(mut env) = vm.attach_current_thread() {
+        if let Ok(jmsg) = env.new_string(msg) {
+            let _ = env.call_method(
+                callback.as_obj(),
+                "onNativeLog",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&jmsg)],
+            );
+        }
+    }
+}
+
+fn send_callback_state(vm: &JavaVM, callback: &GlobalRef, connected: bool, status: &str) {
+    if let Ok(mut env) = vm.attach_current_thread() {
+        if let Ok(jstatus) = env.new_string(status) {
+            let _ = env.call_method(
+                callback.as_obj(),
+                "onNativeStateChanged",
+                "(ZLjava/lang/String;)V",
+                &[
+                    JValue::Bool(if connected { 1 } else { 0 }),
+                    JValue::Object(&jstatus),
+                ],
+            );
+        }
+    }
+}
+
+fn send_callback_sync(vm: &JavaVM, callback: &GlobalRef, channels_csv: &str, users_csv: &str) {
+    if let Ok(mut env) = vm.attach_current_thread() {
+        if let (Ok(jch), Ok(jusr)) = (env.new_string(channels_csv), env.new_string(users_csv)) {
+            let _ = env.call_method(
+                callback.as_obj(),
+                "onNativeDataSync",
+                "(Ljava/lang/String;Ljava/lang/String;)V",
+                &[JValue::Object(&jch), JValue::Object(&jusr)],
+            );
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect(
+    mut env: JNIEnv,
+    _class: JClass,
+    host: JString,
+    port: jint,
+    nickname: JString,
+    channel: JString,
+    password: JString,
+    callback_obj: jni::objects::JObject,
+) {
+    let host_str: String = env.get_string(&host).map(|s| s.into()).unwrap_or_default();
+    let nick_str: String = env.get_string(&nickname).map(|s| s.into()).unwrap_or_else(|_| "BBCTS3_User".into());
+    let chan_str: String = env.get_string(&channel).map(|s| s.into()).unwrap_or_default();
+    let pass_str: String = env.get_string(&password).map(|s| s.into()).unwrap_or_default();
+
+    let vm = match env.get_java_vm() {
+        Ok(v) => v,
+        Err(_) => return,
+    };
+    let global_cb = match env.new_global_ref(callback_obj) {
+        Ok(g) => g,
+        Err(_) => return,
+    };
+
+    // Putuskan sesi lama jika masih berjalan
+    if let Some(lock) = TX_CMD.get() {
+        if let Ok(mut guard) = lock.lock() {
+            if let Some(tx) = guard.take() {
+                let _ = tx.send(EngineCmd::Disconnect);
+            }
+        }
+    }
+
+    let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<EngineCmd>();
+    let cmd_store = TX_CMD.get_or_init(|| Mutex::new(None));
+    if let Ok(mut guard) = cmd_store.lock() {
+        *guard = Some(cmd_tx);
+    }
+
+    get_runtime().spawn(async move {
+        send_callback_log(&vm, &global_cb, &format!("Membuat identitas kriptografi TS3 untuk {}...", nick_str));
+        let identity = match Identity::new() {
+            Ok(id) => id,
+            Err(e) => {
+                send_callback_log(&vm, &global_cb, &format!("Gagal membuat identitas TS3: {:?}", e));
+                send_callback_state(&vm, &global_cb, false, "Offline");
+                return;
+            }
+        };
+
+        let addr = format!("{}:{}", host_str.trim(), port);
+        send_callback_log(&vm, &global_cb, &format!("Melakukan TS3 Handshake ke {}...", addr));
+
+        let mut con_config = Connection::build(addr.clone())
+            .identity(identity)
+            .name(nick_str.clone())
+            .version(tsclientlib::Version::Linux_3_5_6);
+
+        if !chan_str.is_empty() {
+            con_config = con_config.channel(chan_str);
+        }
+        if !pass_str.is_empty() {
+            con_config = con_config.password(pass_str);
+        }
+
+        let mut con = match con_config.connect() {
+            Ok(c) => c,
+            Err(e) => {
+                send_callback_log(&vm, &global_cb, &format!("Koneksi ditolak/gagal: {:?}", e));
+                send_callback_state(&vm, &global_cb, false, "Offline");
+                return;
+            }
+        };
+
+        use futures::StreamExt;
+        let mut connected_notified = false;
+        let mut packet_id: u16 = 0;
+
+        loop {
+            tokio::select! {
+                Some(cmd) = cmd_rx.recv() => {
+                    match cmd {
+                        EngineCmd::Disconnect => {
+                            let _ = con.disconnect(DisconnectOptions::default());
+                            send_callback_log(&vm, &global_cb, "Terputus dari server TS3.");
+                            send_callback_state(&vm, &global_cb, false, "Offline");
+                            break;
+                        }
+                        EngineCmd::SwitchChannel(cid) => {
+                            send_callback_log(&vm, &global_cb, &format!("Pindah ke Channel ID: {}", cid));
+                        }
+                        EngineCmd::SendAudio(opus_bytes) => {
+                            packet_id = packet_id.wrapping_add(1);
+                            let audio_pkt = OutAudio::new(&AudioData::C2S {
+                                id: packet_id,
+                                codec: CodecType::OpusVoice,
+                                data: &opus_bytes,
+                            });
+                            let _ = con.send_audio(audio_pkt);
+                        }
+                    }
+                }
+                item = con.next() => {
+                    match item {
+                        Some(Ok(StreamItem::BookEvents(events))) => {
+                            if !connected_notified {
+                                connected_notified = true;
+                                send_callback_log(&vm, &global_cb, &format!("Handshake TS3 SUKSES! Terhubung ke {}", addr));
+                                send_callback_state(&vm, &global_cb, true, &format!("Terhubung ({})", host_str));
+                            }
+                            if let Ok(state) = con.get_state() {
+                                let mut ch_list = Vec::new();
+                                for (cid, ch) in &state.channels {
+                                    let count = state.clients.values().filter(|u| u.channel == *cid).count();
+                                    ch_list.push(format!("{};{};{}", cid.0, ch.name.replace(';', " "), count));
+                                }
+                                let mut usr_list = Vec::new();
+                                for (uid, u) in &state.clients {
+                                    usr_list.push(format!("{};{};{}", uid.0, u.name.replace(';', " "), u.channel.0));
+                                }
+                                send_callback_sync(&vm, &global_cb, &ch_list.join("|"), &usr_list.join("|"));
+                            }
+                            for ev in events {
+                                if let Event::Message { message, .. } = ev {
+                                    send_callback_log(&vm, &global_cb, &format!("Pesan Server: {}", message));
+                                }
+                            }
+                        }
+                        Some(Ok(StreamItem::Audio(_audio))) => {
+                            // Paket audio masuk diterima dari server TS3
+                        }
+                        Some(Err(e)) => {
+                            send_callback_log(&vm, &global_cb, &format!("Error koneksi TS3: {:?}", e));
+                            send_callback_state(&vm, &global_cb, false, "Offline");
+                            break;
+                        }
+                        None => {
+                            send_callback_log(&vm, &global_cb, "Koneksi ditutup oleh server TS3.");
+                            send_callback_state(&vm, &global_cb, false, "Offline");
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeDisconnect(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    if let Some(lock) = TX_CMD.get() {
+        if let Ok(mut guard) = lock.lock() {
+            if let Some(tx) = guard.take() {
+                let _ = tx.send(EngineCmd::Disconnect);
+            }
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeSendAudio(
+    env: JNIEnv,
+    _class: JClass,
+    data: jni::objects::JByteArray,
+) {
+    if let Ok(bytes) = env.convert_byte_array(data) {
+        if let Some(lock) = TX_CMD.get() {
+            if let Ok(guard) = lock.lock() {
+                if let Some(tx) = guard.as_ref() {
+                    let _ = tx.send(EngineCmd::SendAudio(bytes));
+                }
+            }
+        }
+    }
+}
