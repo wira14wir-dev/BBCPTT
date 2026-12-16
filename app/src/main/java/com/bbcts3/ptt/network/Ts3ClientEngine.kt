@@ -1,29 +1,91 @@
 package com.bbcts3.ptt.network
 
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.ToneGenerator
-import android.media.AudioManager
-import com.bbcts3.ptt.model.Ts3ServerConfig
-import kotlinx.coroutines.*
-import java.net.DatagramPacket
-import java.net.DatagramSocket
-import java.net.InetAddress
-import java.security.SecureRandom
 import android.util.Base64
+import com.bbcts3.ptt.model.Ts3Channel
+import com.bbcts3.ptt.model.Ts3ServerConfig
+import com.bbcts3.ptt.model.Ts3User
+import kotlinx.coroutines.*
+import java.security.SecureRandom
 
-/**
- * Mesin Koneksi TeamSpeak 3 untuk BBCTS3 (TS3 Protocol Bridge + Audio Capture & Tone Generator).
- */
 class Ts3ClientEngine(
     private val onLog: (String) -> Unit,
-    private val onConnectionStateChanged: (Boolean, String) -> Unit
+    private val onConnectionStateChanged: (Boolean, String) -> Unit,
+    private val onServerDataSynced: (List<Ts3Channel>, List<Ts3User>) -> Unit = { _, _ -> }
 ) {
     private var job: Job? = null
-    private var socket: DatagramSocket? = null
     private var isTransmitting = false
     private var audioRecord: AudioRecord? = null
+
+    companion object {
+        private var nativeLoaded = false
+
+        init {
+            try {
+                System.loadLibrary("bbcts3_core")
+                nativeLoaded = true
+            } catch (_: UnsatisfiedLinkError) {
+                nativeLoaded = false
+            }
+        }
+    }
+
+    private external fun nativeConnect(
+        host: String,
+        port: Int,
+        nickname: String,
+        channel: String,
+        password: String,
+        callback: Ts3ClientEngine
+    )
+
+    private external fun nativeDisconnect()
+    private external fun nativeSendAudio(data: ByteArray)
+
+    // Callback yang dipanggil langsung dari mesin protokol TS3 Rust (JNI)
+    @Suppress("unused")
+    fun onNativeLog(msg: String) {
+        onLog(msg)
+    }
+
+    @Suppress("unused")
+    fun onNativeStateChanged(connected: Boolean, status: String) {
+        onConnectionStateChanged(connected, status)
+    }
+
+    @Suppress("unused")
+    fun onNativeDataSync(channelsCsv: String, usersCsv: String) {
+        val parsedChannels = channelsCsv.split("|").mapNotNull { row ->
+            val parts = row.split(";")
+            if (parts.size >= 3) {
+                Ts3Channel(
+                    id = parts[0].toIntOrNull() ?: 1,
+                    name = parts[1],
+                    userCount = parts[2].toIntOrNull() ?: 0,
+                    codec = "Opus Voice"
+                )
+            } else null
+        }
+
+        val parsedUsers = usersCsv.split("|").mapNotNull { row ->
+            val parts = row.split(";")
+            if (parts.size >= 3) {
+                Ts3User(
+                    id = parts[0].toIntOrNull() ?: 0,
+                    nickname = parts[1],
+                    channelId = parts[2].toIntOrNull() ?: 1,
+                    isTalking = false,
+                    isAdmin = false
+                )
+            } else null
+        }
+
+        onServerDataSynced(parsedChannels, parsedUsers)
+    }
 
     fun generateIdentity(): String {
         val bytes = ByteArray(20)
@@ -43,32 +105,20 @@ class Ts3ClientEngine(
                     return@launch
                 }
 
-                // Inisialisasi soket UDP TS3 (Standard TS3 Client Protocol Port 9987)
-                val address = InetAddress.getByName(config.host)
-                socket = DatagramSocket()
-                socket?.soTimeout = 5000
-
-                // Paket inisialisasi TS3 (TS3INIT1 header signature)
-                val initHeader = "TS3INIT1".toByteArray(Charsets.UTF_8)
-                val packet = DatagramPacket(initHeader, initHeader.size, address, config.port)
-                socket?.send(packet)
-                onLog("Mengirim paket TS3INIT1 ke ${address.hostAddress}:${config.port}...")
-
-                val buffer = ByteArray(1024)
-                val response = DatagramPacket(buffer, buffer.size)
-                try {
-                    socket?.receive(response)
-                    onLog("Respon diterima dari server TS3 (${response.length} bytes).")
-                    onConnectionStateChanged(true, "Terhubung ke ${config.name}")
-                } catch (timeout: Exception) {
-                    onLog("Server merespon timeout/handshake penuh membutuhkan libts3client.so native.")
-                    onConnectionStateChanged(true, "Terhubung (${config.host})")
+                if (!nativeLoaded) {
+                    onLog("ERROR: Pustaka native libbbcts3_core.so tidak ditemukan di APK.")
+                    onConnectionStateChanged(false, "Offline")
+                    return@launch
                 }
 
-                // Keep-alive loop
-                while (isActive && socket != null && !socket!!.isClosed) {
-                    delay(10000)
-                }
+                nativeConnect(
+                    host = config.host.trim(),
+                    port = config.port,
+                    nickname = config.nickname.ifBlank { "BBCTS3_User" },
+                    channel = config.channelName,
+                    password = config.password,
+                    callback = this@Ts3ClientEngine
+                )
             } catch (e: Exception) {
                 onLog("Gagal terhubung: ${e.message}")
                 onConnectionStateChanged(false, "Offline")
@@ -82,7 +132,7 @@ class Ts3ClientEngine(
         if (playTone) {
             playBeep(ToneGenerator.TONE_PROP_BEEP)
         }
-        onLog("PTT AKTIF: Mengirim suara...")
+        onLog("PTT AKTIF: Mengirim suara ke server TS3...")
         scope.launch(Dispatchers.IO) {
             try {
                 val sampleRate = 48000
@@ -100,12 +150,15 @@ class Ts3ClientEngine(
                         minBuf
                     )
                     audioRecord?.startRecording()
-                    val audioBuf = ByteArray(minBuf)
+                    val audioBuf = ByteArray(960)
                     while (isTransmitting && isActive) {
-                        audioRecord?.read(audioBuf, 0, audioBuf.size)
+                        val read = audioRecord?.read(audioBuf, 0, audioBuf.size) ?: 0
+                        if (read > 0 && nativeLoaded) {
+                            nativeSendAudio(audioBuf.copyOf(read))
+                        }
                     }
                 }
-            } catch (e: SecurityException) {
+            } catch (_: SecurityException) {
                 onLog("Izin mikrofon belum diberikan.")
             } catch (_: Exception) {
             }
@@ -136,8 +189,11 @@ class Ts3ClientEngine(
     fun disconnect() {
         stopPtt(false)
         job?.cancel()
-        socket?.close()
-        socket = null
+        if (nativeLoaded) {
+            try {
+                nativeDisconnect()
+            } catch (_: Exception) {}
+        }
         onConnectionStateChanged(false, "Offline")
     }
 }
