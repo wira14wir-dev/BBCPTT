@@ -118,14 +118,7 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
             &format!("Membuat identitas kriptografi TS3 untuk {}...", nick_str),
         );
 
-        let identity = match Identity::create() {
-            Ok(id) => id,
-            Err(e) => {
-                send_callback_log(&vm, &global_cb, &format!("Gagal membuat identitas TS3: {:?}", e));
-                send_callback_state(&vm, &global_cb, false, "Offline");
-                return;
-            }
-        };
+        let identity = Identity::create();
 
         let addr = format!("{}:{}", host_str.trim(), port);
         send_callback_log(&vm, &global_cb, &format!("Melakukan TS3 Handshake ke {}...", addr));
