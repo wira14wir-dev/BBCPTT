@@ -2,9 +2,12 @@ use futures::StreamExt;
 use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
 use jni::sys::jint;
 use jni::{JNIEnv, JavaVM};
+use std::net::ToSocketAddrs;
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use tokio::sync::mpsc;
+use tokio::time::timeout;
 use tsclientlib::events::Event;
 use tsclientlib::{Connection, DisconnectOptions, Identity, StreamItem};
 use tsproto_packets::packets::{AudioData, CodecType, OutAudio};
@@ -112,18 +115,35 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
     }
 
     get_runtime().spawn(async move {
+        let clean_host = host_str.trim().trim_start_matches("ts3server://");
+        let raw_addr = format!("{}:{}", clean_host, port);
+
+        send_callback_log(&vm, &global_cb, &format!("Mencari alamat IP untuk {}...", raw_addr));
+
+        let resolved_addr = match raw_addr.to_socket_addrs() {
+            Ok(mut addrs) => {
+                if let Some(v4) = addrs.find(|a| a.is_ipv4()) {
+                    v4.to_string()
+                } else {
+                    raw_addr.clone()
+                }
+            }
+            Err(e) => {
+                send_callback_log(&vm, &global_cb, &format!("Gagal resolve domain {}: {}", raw_addr, e));
+                send_callback_state(&vm, &global_cb, false, "Offline");
+                return;
+            }
+        };
+
         send_callback_log(
             &vm,
             &global_cb,
-            &format!("Membuat identitas kriptografi TS3 untuk {}...", nick_str),
+            &format!("Handshake TS3 ke {} ({})...", clean_host, resolved_addr),
         );
 
         let identity = Identity::create();
 
-        let addr = format!("{}:{}", host_str.trim(), port);
-        send_callback_log(&vm, &global_cb, &format!("Melakukan TS3 Handshake ke {}...", addr));
-
-        let mut con_config = Connection::build(addr.clone())
+        let mut con_config = Connection::build(resolved_addr.clone())
             .identity(identity)
             .name(nick_str.clone())
             .version(tsclientlib::Version::Linux_3_5_6);
@@ -138,7 +158,7 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
         let mut con = match con_config.connect() {
             Ok(c) => c,
             Err(e) => {
-                send_callback_log(&vm, &global_cb, &format!("Koneksi ditolak/gagal: {:?}", e));
+                send_callback_log(&vm, &global_cb, &format!("Koneksi gagal dimulai: {:?}", e));
                 send_callback_state(&vm, &global_cb, false, "Offline");
                 return;
             }
@@ -173,14 +193,21 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
                         }
                     }
                 }
-                item = events.next() => {
+                step = timeout(Duration::from_secs(12), events.next()) => {
                     drop(events);
-                    match item {
-                        Some(Ok(StreamItem::BookEvents(book_events))) => {
+                    match step {
+                        Err(_) => {
+                            if !connected_notified {
+                                send_callback_log(&vm, &global_cb, "Timeout: Server tidak merespon handshake UDP (cek IP/Port/Firewall).");
+                                send_callback_state(&vm, &global_cb, false, "Offline");
+                                break;
+                            }
+                        }
+                        Ok(Some(Ok(StreamItem::BookEvents(book_events)))) => {
                             if !connected_notified {
                                 connected_notified = true;
-                                send_callback_log(&vm, &global_cb, &format!("Handshake TS3 SUKSES! Terhubung ke {}", addr));
-                                send_callback_state(&vm, &global_cb, true, &format!("Terhubung ({})", host_str));
+                                send_callback_log(&vm, &global_cb, &format!("TERHUBUNG ke {}!", clean_host));
+                                send_callback_state(&vm, &global_cb, true, &format!("Terhubung ({})", clean_host));
                             }
                             if let Ok(state) = con.get_state() {
                                 let mut ch_list = Vec::new();
@@ -200,15 +227,18 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
                                 }
                             }
                         }
-                        Some(Ok(StreamItem::Audio(_audio))) => {
-                            // Paket audio masuk diterima dari server TS3
+                        Ok(Some(Ok(StreamItem::Audio(_audio)))) => {
+                            if !connected_notified {
+                                connected_notified = true;
+                                send_callback_state(&vm, &global_cb, true, &format!("Terhubung ({})", clean_host));
+                            }
                         }
-                        Some(Err(e)) => {
-                            send_callback_log(&vm, &global_cb, &format!("Error koneksi TS3: {:?}", e));
+                        Ok(Some(Err(e))) => {
+                            send_callback_log(&vm, &global_cb, &format!("Ditolak/Error TS3: {:?}", e));
                             send_callback_state(&vm, &global_cb, false, "Offline");
                             break;
                         }
-                        None => {
+                        Ok(None) => {
                             send_callback_log(&vm, &global_cb, "Koneksi ditutup oleh server TS3.");
                             send_callback_state(&vm, &global_cb, false, "Offline");
                             break;
