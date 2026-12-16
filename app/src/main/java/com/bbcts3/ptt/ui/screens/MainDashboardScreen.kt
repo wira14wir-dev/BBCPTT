@@ -199,7 +199,6 @@ fun MainDashboardScreen(vm: Bbcts3ViewModel) {
 @Composable
 private fun BerandaTabContent(vm: Bbcts3ViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // KARTU STATUS KONEKSI UTAMA
         NavyCard(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -256,7 +255,6 @@ private fun BerandaTabContent(vm: Bbcts3ViewModel) {
             }
         }
 
-        // KARTU AKTIVITAS TERBARU
         NavyCard(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -604,14 +602,13 @@ private fun BottomPttControlDeck(vm: Bbcts3ViewModel) {
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
+                        val pttLabel = when {
+                            !vm.isConnected -> "BELUM" + "\n" + "TERHUBUNG"
+                            vm.isTalking -> "BICARA..."
+                            else -> "TEKAN" + "\n" + "BICARA"
+                        }
                         Text(
-                            text = when {
-                                !vm.isConnected -> "BELUM
-TERHUBUNG"
-                                vm.isTalking -> "BICARA..."
-                                else -> "TEKAN
-BICARA"
-                            },
+                            text = pttLabel,
                             color = if (vm.isConnected) Color.White else CyanAccent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
