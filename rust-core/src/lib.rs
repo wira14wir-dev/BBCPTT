@@ -146,7 +146,7 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
         let mut con_config = Connection::build(resolved_addr.clone())
             .identity(identity)
             .name(nick_str.clone())
-            .version(tsclientlib::Version::Linux_3_5_6);
+            .version(tsclientlib::Version::Linux_3_0_19_4);
 
         if !chan_str.is_empty() {
             con_config = con_config.channel(chan_str);
