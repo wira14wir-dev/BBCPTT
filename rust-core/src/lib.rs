@@ -122,7 +122,11 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
         let clean_host = host_str.trim().trim_start_matches("ts3server://");
         let raw_addr = format!("{}:{}", clean_host, port);
 
-        send_callback_log(&vm, &global_cb, &format!("Mencari alamat IP untuk {}...", raw_addr));
+        send_callback_log(
+            &vm,
+            &global_cb,
+            &format!("Mencari alamat IP untuk {}...", raw_addr),
+        );
 
         let resolved_addr = match raw_addr.to_socket_addrs() {
             Ok(mut addrs) => {
@@ -133,7 +137,11 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
                 }
             }
             Err(e) => {
-                send_callback_log(&vm, &global_cb, &format!("Gagal resolve domain {}: {}", raw_addr, e));
+                send_callback_log(
+                    &vm,
+                    &global_cb,
+                    &format!("Gagal resolve domain {}: {}", raw_addr, e),
+                );
                 send_callback_state(&vm, &global_cb, false, "Offline");
                 return;
             }
@@ -147,10 +155,10 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
 
         let identity = Identity::create();
 
+        // Gunakan versi default bawaan tsclientlib (hindari hardcode versi tua 3.0.19.4)
         let mut con_config = Connection::build(resolved_addr.clone())
             .identity(identity)
-            .name(nick_str.clone())
-            .version(tsclientlib::Version::Linux_3_0_19_4);
+            .name(nick_str.clone());
 
         if !chan_str.is_empty() {
             con_config = con_config.channel(chan_str);
@@ -162,7 +170,11 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
         let mut con = match con_config.connect() {
             Ok(c) => c,
             Err(e) => {
-                send_callback_log(&vm, &global_cb, &format!("Koneksi gagal dimulai: {:?}", e));
+                send_callback_log(
+                    &vm,
+                    &global_cb,
+                    &format!("Koneksi gagal dimulai: {:?}", e),
+                );
                 send_callback_state(&vm, &global_cb, false, "Offline");
                 return;
             }
@@ -238,7 +250,15 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
                             }
                         }
                         Ok(Some(Err(e))) => {
-                            send_callback_log(&vm, &global_cb, &format!("Ditolak/Error TS3: {:?}", e));
+                            let err_str = format!("{:?}", e);
+                            send_callback_log(&vm, &global_cb, &format!("Ditolak/Error TS3: {}", err_str));
+                            if err_str.contains("InvalidInitivexpand2") {
+                                send_callback_log(
+                                    &vm,
+                                    &global_cb,
+                                    "Hint: Server mungkin memakai versi/lisensi TS3 terbaru atau TeaSpeak yang tidak cocok dengan validasi initivexpand2 di tsclientlib.",
+                                );
+                            }
                             send_callback_state(&vm, &global_cb, false, "Offline");
                             break;
                         }
