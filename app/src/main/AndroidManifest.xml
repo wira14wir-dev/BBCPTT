@@ -15,7 +15,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="BBCTS3 PTT"
+        android:icon="@drawable/ic_bbcts3_logo"
+        android:roundIcon="@drawable/ic_bbcts3_logo"
+        android:label="BBC PTT"
         android:supportsRtl="true"
         android:theme="@style/Theme.Bbcts3">
         <activity
