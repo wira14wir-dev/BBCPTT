@@ -100,21 +100,25 @@ pub extern "system" fn Java_com_bbcts3_ptt_network_Ts3ClientEngine_nativeConnect
         Err(_) => return,
     };
 
-    if let Some(lock) = TX_CMD.get() {
-        if let Ok(mut guard) = lock.lock() {
-            if let Some(tx) = guard.take() {
-                let _ = tx.send(EngineCmd::Disconnect);
-            }
-        }
+    // Kirim sinyal disconnect ke koneksi sebelumnya (jika ada) secara non-blocking
+    let prev_tx = TX_CMD
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take());
+    if let Some(tx) = prev_tx {
+        let _ = tx.send(EngineCmd::Disconnect);
     }
 
     let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<EngineCmd>();
-    let cmd_store = TX_CMD.get_or_init(|| Mutex::new(None));
-    if let Ok(mut guard) = cmd_store.lock() {
+    if let Ok(mut guard) = TX_CMD.get_or_init(|| Mutex::new(None)).lock() {
         *guard = Some(cmd_tx);
     }
 
     get_runtime().spawn(async move {
+        // Beri jeda async agar koneksi lama & socket UDP benar-benar selesai dibersihkan
+        tokio::time::sleep(Duration::from_millis(300)).await;
+
         let clean_host = host_str.trim().trim_start_matches("ts3server://");
         let raw_addr = format!("{}:{}", clean_host, port);
 
