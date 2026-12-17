@@ -35,6 +35,7 @@ jobs:
           cd rust-core
           cargo fetch
           find ~/.cargo/git/checkouts/tsclientlib-* -name "*.rs" -exec grep -l "initivexpand2" {} + | xargs sed -i 's/"initivexpand2"/"initivexpand"/g' || true
+          find ~/.cargo/git/checkouts/tsclientlib-* -name "*.rs" -exec grep -l "OutdatedServer" {} + | xargs sed -i 's/return Err(.*OutdatedServer.*);/\/\/ bypassed OutdatedServer/g' || true
           cargo ndk -t arm64-v8a -t armeabi-v7a -o ../app/src/main/jniLibs build --release
 
       - name: Setup Gradle 8.4
