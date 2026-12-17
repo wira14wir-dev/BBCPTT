@@ -590,7 +590,11 @@ fun DisplaySettingsScreen(vm: Bbcts3ViewModel) {
                     Text("Mode tampilan", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(DisplayMode.AUTO, DisplayMode.HT, DisplayMode.NORMAL).forEach { m ->
+                        listOf(
+                        com.bbcts3.ptt.model.DisplayMode.AUTO,
+                        com.bbcts3.ptt.model.DisplayMode.HT,
+                        com.bbcts3.ptt.model.DisplayMode.NORMAL
+                        ).forEach { m ->
                             NavySelectableChip(
                                 text = m.label,
                                 selected = vm.displayMode == m,
