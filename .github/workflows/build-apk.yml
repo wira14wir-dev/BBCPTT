@@ -26,7 +26,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
-
+      - name: Patch tsclientlib for legacy TS3 3.0.x (initivexpand)
+     run: |
+       find ~/.cargo/git/checkouts/tsclientlib-* -name "*.rs" -exec grep -l "initivexpand2" {} + | xargs sed -i 's/"initivexpand2"/"initivexpand"/g' || true
       - name: Install cargo-ndk & Build TS3 Protocol Core
         run: |
           sudo apt-get update && sudo apt-get install -y cmake pkg-config libssl-dev
