@@ -46,14 +46,14 @@ fun SettingsMenuScreen(vm: Bbcts3ViewModel) {
         SettingsItemCard(
             icon = Icons.Default.Mic,
             title = "Bicara & tombol",
-            subtitle = "${vm.screenTalkMode.label} •${if (vm.hardwareButtonPaired) "tombol fisik terpasang" else "tombol fisik belum dipasang"}",
+            subtitle = "${vm.screenTalkMode.label} • ${if (vm.hardwareButtonPaired) "tombol fisik terpasang" else "tombol fisik belum dipasang"}",
             onClick = { vm.settingsSubPage = "bicara" }
         )
 
         SettingsItemCard(
             icon = Icons.Default.GraphicEq,
             title = "Suara",
-            subtitle = "Mikrofon ${(vm.micSensitivity * 100).toInt()}\% • Volume ${(vm.rxVolume * 100).toInt()}%",
+            subtitle = "Mikrofon ${(vm.micSensitivity * 100).toInt()}% • Volume ${(vm.rxVolume * 100).toInt()}%",
             onClick = { vm.settingsSubPage = "suara" }
         )
 
@@ -142,7 +142,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
                             val defName = vm.savedServers.find { it.id == vm.defaultServerId }?.name
                                 ?: "Belum dipilih (memakai server terakhir)."
                             Text(
-                                text = defName + "\n" + "Pilih lewat ikon pin di Daftar server",
+                                text = defName + "\nPilih lewat ikon pin di Daftar server",
                                 color = TextSecondary,
                                 fontSize = 13.sp
                             )
@@ -175,7 +175,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
                             Text("Bebaskan dari penghemat baterai", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Disarankan. Tanpa ini Android bisa membekukan koneksi saat layar mati lama, sehingga BBCTS3 terputus diam-diam.",
+                                text = "Disarankan. Tanpa ini Android bisa membekukan koneksi saat layar mati lama.",
                                 color = TextSecondary,
                                 fontSize = 13.sp
                             )
@@ -194,7 +194,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
 
                     NavyToggleRow(
                         title = "Sambung ulang",
-                        subtitle = "Bila server/jaringan putus, BBCTS3 menyambung lagi sendiri tanpa batas (juga saat layar mati dan saat pindah WiFi/data seluler), lalu kembali ke channel terakhir.",
+                        subtitle = "Bila server/jaringan putus, BBCTS3 menyambung lagi sendiri.",
                         checked = vm.autoReconnect,
                         onCheckedChange = { vm.autoReconnect = it }
                     )
@@ -205,7 +205,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
                 NavyCard {
                     NavyToggleRow(
                         title = "Mode simulasi",
-                        subtitle = "Uji tampilan tanpa server (tidak ada suara sungguhan). Matikan untuk terhubung ke server TS3 asli.",
+                        subtitle = "Matikan untuk terhubung ke server TS3 asli.",
                         checked = vm.simulationMode,
                         onCheckedChange = { vm.simulationMode = it }
                     )
@@ -229,11 +229,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                             Text("Cadangkan identity", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                "RAHASIA. Simpan di tempat aman; pemegangnya mendapat hak admin Anda",
-                                color = TextSecondary,
-                                fontSize = 13.sp
-                            )
+                            Text("Simpan di tempat aman.", color = TextSecondary, fontSize = 13.sp)
                         }
                         NavyActionPill(text = "Salin") {
                             copyToClipboard(context, "TS3 Identity", vm.identityBackup)
@@ -260,7 +256,7 @@ fun ConnectionSettingsScreen(vm: Bbcts3ViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                             Text("Log koneksi", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("Catatan teknis untuk diagnosa bila koneksi atau suara bermasalah", color = TextSecondary, fontSize = 13.sp)
+                            Text("Catatan teknis untuk diagnosa koneksi", color = TextSecondary, fontSize = 13.sp)
                         }
                         NavyActionPill(text = "Buka") { vm.settingsSubPage = "logs" }
                     }
@@ -322,12 +318,6 @@ fun AudioSettingsScreen(vm: Bbcts3ViewModel) {
             item {
                 NavyCard {
                     Text("Kualitas suara kirim", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        "Hemat 16, Seimbang 24, Jernih 40, HD 64 kbps. Makin tinggi makin jernih tapi makin banyak memakai data.",
-                        color = TextSecondary,
-                        fontSize = 13.sp
-                    )
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(AudioQuality.HEMAT, AudioQuality.SEIMBANG, AudioQuality.JERNIH).forEach { q ->
@@ -358,7 +348,7 @@ fun AudioSettingsScreen(vm: Bbcts3ViewModel) {
 
                     NavyToggleRow(
                         title = "Mikrofon bersih & kuat",
-                        subtitle = "Saring dengung, ratakan volume (kompresor), cegah suara pecah",
+                        subtitle = "Saring dengung dan ratakan volume",
                         checked = vm.micCompressor,
                         onCheckedChange = { vm.micCompressor = it }
                     )
@@ -378,7 +368,7 @@ fun AudioSettingsScreen(vm: Bbcts3ViewModel) {
                 NavyCard {
                     NavyToggleRow(
                         title = "Suara jernih",
-                        subtitle = "Saring dengung + tonjolkan kejelasan ucapan pada suara masuk",
+                        subtitle = "Tonjolkan kejelasan ucapan pada suara masuk",
                         checked = vm.clearVoice,
                         onCheckedChange = { vm.clearVoice = it }
                     )
@@ -416,7 +406,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                 NavyCard {
                     NavyToggleRow(
                         title = "Tombol PTT di layar",
-                        subtitle = "Matikan bila memakai tombol fisik agar layar lebih lega",
+                        subtitle = "Matikan bila memakai tombol fisik",
                         checked = vm.onScreenPttEnabled,
                         onCheckedChange = { vm.onScreenPttEnabled = it }
                     )
@@ -424,11 +414,6 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
 
                     Text("Cara bicara di layar", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Tahan: bicara selama ditekan. Ketuk: ketuk sekali mulai, ketuk lagi berhenti.",
-                        color = TextSecondary,
-                        fontSize = 13.sp
-                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(PttTriggerMode.HOLD, PttTriggerMode.TAP).forEach { mode ->
@@ -444,7 +429,7 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
 
                     NavyToggleRow(
                         title = "Tombol PTT melayang",
-                        subtitle = "Bulatan PTT yang tetap tampil di atas WhatsApp, Facebook, email, dll. saat BBCTS3 di latar.",
+                        subtitle = "Tetap tampil di atas aplikasi lain",
                         checked = vm.floatingPtt,
                         onCheckedChange = { vm.floatingPtt = it }
                     )
@@ -452,12 +437,359 @@ fun TalkAndButtonSettingsScreen(vm: Bbcts3ViewModel) {
                     HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
 
                     Text("Gaya tombol PTT", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Kapsul: lebar dan ringkas. Blok: persegi besar. Slim: bilah tipis untuk hemat ruang.",
-                        color = TextSecondary,
-                        fontSize = 13.sp
-                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(PttButtonStyle.CAPSULE, PttButtonStyle.BLOCK, PttButtonStyle.SLIM).forEach { style ->
-                            Navy
+                            NavySelectableChip(
+                                text = style.label,
+                                selected = vm.pttButtonStyle == style,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.pttButtonStyle = style }
+                        }
+                    }
+                }
+            }
+
+            item {
+                NavyCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("Tombol fisik", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (vm.hardwareButtonPaired) "Tombol PTT samping HT/HP terpasang."
+                                else "Belum dipasang.",
+                                color = TextSecondary,
+                                fontSize = 13.sp
+                            )
+                        }
+                        NavyActionPill(text = if (vm.hardwareButtonPaired) "Terpasang" else "Pasangkan") {
+                            vm.hardwareButtonPaired = !vm.hardwareButtonPaired
+                            Toast.makeText(context, "Status tombol fisik diperbarui", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    Text("Cara bicara tombol fisik", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(PttTriggerMode.HOLD, PttTriggerMode.TAP).forEach { mode ->
+                            NavySelectableChip(
+                                text = mode.label,
+                                selected = vm.hardwareTalkMode == mode,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.hardwareTalkMode = mode }
+                        }
+                    }
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    NavyToggleRow(
+                        title = "Tombol headset / Bluetooth",
+                        subtitle = "Gunakan tombol play-pause headset sebagai PTT",
+                        checked = vm.bluetoothHeadsetPtt,
+                        onCheckedChange = { vm.bluetoothHeadsetPtt = it }
+                    )
+                }
+            }
+
+            item {
+                NavyCard {
+                    NavyToggleRow(
+                        title = "Bunyi mulai dan selesai",
+                        subtitle = "Nada pendek sebagai penanda giliran bicara",
+                        checked = vm.rogerBeepEnabled,
+                        onCheckedChange = { vm.rogerBeepEnabled = it }
+                    )
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+                    Text("Jenis bunyi", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ToneType.CLASSIC, ToneType.SOFT, ToneType.PIP).forEach { tone ->
+                            NavySelectableChip(
+                                text = tone.label,
+                                selected = vm.toneType == tone,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.toneType = tone }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DisplaySettingsScreen(vm: Bbcts3ViewModel) {
+    NavyScreenContainer {
+        NavyTopBar(title = "Tampilan") { vm.settingsSubPage = null }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            item {
+                NavyCard {
+                    Text("Orientasi layar", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Otomatis", "Tegak", "Mendatar").forEach { ori ->
+                            NavySelectableChip(
+                                text = ori,
+                                selected = vm.screenOrientation == ori,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.screenOrientation = ori }
+                        }
+                    }
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    Text("Layar menyala", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ScreenKeepOn.SYSTEM, ScreenKeepOn.ALWAYS, ScreenKeepOn.MIN_5).forEach { opt ->
+                            NavySelectableChip(
+                                text = opt.label,
+                                selected = vm.screenKeepOn == opt,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.screenKeepOn = opt }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ScreenKeepOn.MIN_10, ScreenKeepOn.MIN_30).forEach { opt ->
+                            NavySelectableChip(
+                                text = opt.label,
+                                selected = vm.screenKeepOn == opt,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.screenKeepOn = opt }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    NavyToggleRow(
+                        title = "Nyalakan layar saat ada suara",
+                        subtitle = "Layar menyala sebentar saat ada yang bicara.",
+                        checked = vm.wakeScreenOnVoice,
+                        onCheckedChange = { vm.wakeScreenOnVoice = it }
+                    )
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    NavyToggleRow(
+                        title = "Info masuk / keluar",
+                        subtitle = "Pemberitahuan singkat saat ada yang masuk atau keluar.",
+                        checked = vm.joinLeaveNotice,
+                        onCheckedChange = { vm.joinLeaveNotice = it }
+                    )
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    Text("Mode tampilan", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(DisplayMode.AUTO, DisplayMode.HT, DisplayMode.NORMAL).forEach { m ->
+                            NavySelectableChip(
+                                text = m.label,
+                                selected = vm.displayMode == m,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.displayMode = m }
+                        }
+                    }
+
+                    HorizontalDivider(color = NavyBorder, modifier = Modifier.padding(vertical = 12.dp))
+
+                    Text("Ukuran huruf mode HT", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(HtFontSize.SMALL, HtFontSize.MEDIUM, HtFontSize.LARGE).forEach { f ->
+                            NavySelectableChip(
+                                text = f.label,
+                                selected = vm.htFontSize == f,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.htFontSize = f }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(HtFontSize.XLARGE, HtFontSize.GIANT).forEach { f ->
+                            NavySelectableChip(
+                                text = f.label,
+                                selected = vm.htFontSize == f,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.htFontSize = f }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ServerListScreen(vm: Bbcts3ViewModel) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingServer by remember { mutableStateOf<Ts3ServerConfig?>(null) }
+
+    NavyScreenContainer {
+        NavyTopBar(title = "Daftar Server TS3") { vm.settingsSubPage = null }
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            NavyActionPill(text = "+ Tambah Server TS3") { showAddDialog = true }
+            Spacer(modifier = Modifier.height(12.dp))
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                items(vm.savedServers, key = { it.id }) { srv ->
+                    val isSelected = vm.selectedServer?.id == srv.id
+                    val isDefault = vm.defaultServerId == srv.id
+                    NavyCard(
+                        modifier = Modifier.clickable {
+                            vm.selectServer(srv)
+                            vm.settingsSubPage = null
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(srv.name, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("${srv.host}:${srv.port} • Nick: ${srv.nickname}", color = TextSecondary, fontSize = 13.sp)
+                                if (srv.channelName.isNotBlank()) {
+                                    Text("Channel: ${srv.channelName}", color = TextSecondary, fontSize = 12.sp)
+                                }
+                                if (isSelected) {
+                                    Text("Server Dipilih", color = SuccessGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            IconButton(onClick = { vm.toggleDefaultServer(srv.id) }) {
+                                Icon(
+                                    imageVector = Icons.Default.PushPin,
+                                    contentDescription = "Pin Default",
+                                    tint = if (isDefault) AmberWarning else TextSecondary
+                                )
+                            }
+                            IconButton(onClick = { editingServer = srv }) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit Server",
+                                    tint = CyanAccent
+                                )
+                            }
+                            IconButton(onClick = { vm.deleteServer(srv.id) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Hapus Server",
+                                    tint = DangerRed
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        ServerFormDialog(
+            title = "Tambah Server TeamSpeak 3",
+            initial = null,
+            onDismiss = { showAddDialog = false },
+            onSave = { name, host, port, nick, channel, pass ->
+                vm.addServer(name, host, port, nick, channel, pass)
+                showAddDialog = false
+            }
+        )
+    }
+
+    editingServer?.let { target ->
+        ServerFormDialog(
+            title = "Edit Server TeamSpeak 3",
+            initial = target,
+            onDismiss = { editingServer = null },
+            onSave = { name, host, port, nick, channel, pass ->
+                vm.updateServer(target.id, name, host, port, nick, channel, pass)
+                editingServer = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun ServerFormDialog(
+    title: String,
+    initial: Ts3ServerConfig?,
+    onDismiss: () -> Unit,
+    onSave: (String, String, Int, String, String, String) -> Unit
+) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var host by remember { mutableStateOf(initial?.host ?: "") }
+    var port by remember { mutableStateOf((initial?.port ?: 9987).toString()) }
+    var nick by remember { mutableStateOf(initial?.nickname ?: "BBCTS3_User") }
+    var channel by remember { mutableStateOf(initial?.channelName ?: "") }
+    var password by remember { mutableStateOf(initial?.password ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NavyCardSurface,
+        title = { Text(title, color = TextPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Label Server") }, singleLine = true)
+                OutlinedTextField(value = host, onValueChange = { host = it }, label = { Text("Alamat IP / Domain TS3") }, singleLine = true)
+                OutlinedTextField(value = port, onValueChange = { port = it }, label = { Text("Port (Default 9987)") }, singleLine = true)
+                OutlinedTextField(value = nick, onValueChange = { nick = it }, label = { Text("Nickname Anda") }, singleLine = true)
+                OutlinedTextField(value = channel, onValueChange = { channel = it }, label = { Text("Channel Tujuan (Opsional)") }, singleLine = true)
+                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password Server (Opsional)") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (host.isNotBlank()) {
+                    onSave(name, host, port.toIntOrNull() ?: 9987, nick, channel, password)
+                }
+            }) {
+                Text("Simpan", color = CyanAccent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+fun LogsAndAboutScreen(vm: Bbcts3ViewModel, isAbout: Boolean) {
+    NavyScreenContainer {
+        NavyTopBar(title = if (isAbout) "Tentang & lisensi" else "Log koneksi") {
+            vm.settingsSubPage = null
+        }
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            if (isAbout) {
+                NavyCard {
+                    Text("BBCTS3 Radio Digital PTT", color = CyanAccent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Versi: 2.12.2 (Tema Biru Dongker)", color = TextPrimary, fontSize = 14.sp)
+                    Text("Protokol: TeamSpeak 3 UDP / Opus Audio Bridge", color = TextSecondary, fontSize = 13.sp)
+                }
+            } else {
+                NavyCard(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(vm.connectionLogs) { line ->
+                            Text(line, color = TextSecondary, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "$label disalin", Toast.LENGTH_SHORT).show()
+}
